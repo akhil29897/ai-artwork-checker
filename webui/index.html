@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Artwork Checker</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c232d; --border:#2b333d;
+    --txt:#e6edf3; --dim:#8b949e; --accent:#58a6ff;
+    --ai:#f85149; --human:#3fb950; --incon:#d29922; --err:#8b949e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+    line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:980px;margin:0 auto;padding:32px 20px 80px}
+  header h1{font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
+  header p{color:var(--dim);margin:0;font-size:14px;max-width:680px}
+  .badge{display:inline-block;font-size:11px;color:var(--dim);border:1px solid var(--border);
+    border-radius:20px;padding:2px 10px;margin-top:10px}
+  #drop{margin-top:24px;border:1.5px dashed var(--border);border-radius:14px;
+    background:var(--panel);padding:48px 20px;text-align:center;cursor:pointer;
+    transition:.15s border-color,.15s background}
+  #drop.drag{border-color:var(--accent);background:var(--panel2)}
+  #drop .big{font-size:16px;font-weight:600}
+  #drop .sub{color:var(--dim);font-size:13px;margin-top:6px}
+  .urlrow{display:flex;gap:8px;margin-top:14px}
+  .urlrow input{flex:1;background:var(--panel);border:1px solid var(--border);color:var(--txt);
+    border-radius:9px;padding:10px 12px;font-size:13px}
+  .urlrow button,.again{background:var(--accent);color:#0d1117;border:0;border-radius:9px;
+    padding:10px 16px;font-weight:600;cursor:pointer;font-size:13px}
+  .urlrow button:hover,.again:hover{filter:brightness(1.08)}
+  #result{margin-top:26px;display:none}
+  .grid{display:grid;grid-template-columns:300px 1fr;gap:22px}
+  @media(max-width:720px){.grid{grid-template-columns:1fr}}
+  .preview{background:var(--panel);border:1px solid var(--border);border-radius:12px;
+    padding:12px;align-self:start}
+  .preview img{width:100%;border-radius:8px;display:block}
+  .preview .meta{color:var(--dim);font-size:11px;margin-top:10px;word-break:break-all;font-family:ui-monospace,monospace}
+  .verdict{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px}
+  .vhead{font-size:13px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+  .vbig{font-size:27px;font-weight:700;margin:2px 0 2px;letter-spacing:-.02em}
+  .vcode{font-size:12px;color:var(--dim);font-family:ui-monospace,monospace}
+  .conf{margin:16px 0 6px;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--dim)}
+  .track{flex:1;height:10px;background:var(--panel2);border-radius:6px;overflow:hidden;border:1px solid var(--border)}
+  .fill{height:100%;width:0;transition:width .5s ease}
+  .rec{margin-top:14px;font-size:14px;border-left:3px solid var(--border);padding:6px 0 6px 14px;color:var(--txt)}
+  h3.sec{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:26px 0 10px}
+  .sig{background:var(--panel);border:1px solid var(--border);border-radius:11px;padding:14px 16px;margin-bottom:10px}
+  .sigtop{display:flex;align-items:center;gap:10px}
+  .glyph{font-size:16px;width:18px;text-align:center}
+  .signame{font-weight:600;font-size:14px}
+  .tier{font-size:10px;color:var(--dim);border:1px solid var(--border);border-radius:5px;padding:1px 6px;margin-left:auto;text-transform:uppercase;letter-spacing:.04em}
+  .sigsum{font-size:13.5px;margin-top:7px;color:var(--txt)}
+  .ev{margin:8px 0 0;padding:0;list-style:none}
+  .ev li{font-size:12.5px;color:var(--dim);padding-left:14px;position:relative;margin-top:3px}
+  .ev li:before{content:"·";position:absolute;left:4px}
+  .lab-AI{color:var(--ai)} .lab-HUMAN{color:var(--human)} .lab-INCONCLUSIVE{color:var(--incon)} .lab-ERROR{color:var(--err)}
+  .disclaimer{margin-top:34px;font-size:12px;color:var(--dim);border-top:1px solid var(--border);padding-top:16px}
+  .spinner{display:none;margin-top:24px;color:var(--dim);font-size:14px}
+  .toolbar{display:flex;justify-content:flex-end;margin-bottom:10px}
+  .err{color:var(--ai);margin-top:18px;font-size:14px;display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AI Artwork Checker</h1>
+    <p>Evidence-first. It gives a confident answer only when there is hard evidence —
+       signed Content Credentials or an explicit generator fingerprint. Otherwise it
+       tells you it is uncertain and shows you why, rather than guessing.</p>
+    <span class="badge" id="cfg">checking setup…</span>
+  </header>
+
+  <div id="drop">
+    <div class="big">Drop an image here</div>
+    <div class="sub">or click to choose · or paste from clipboard</div>
+    <input type="file" id="file" accept="image/*" hidden />
+  </div>
+  <div class="urlrow">
+    <input id="url" type="text" placeholder="…or paste an image URL" />
+    <button id="urlgo">Check URL</button>
+  </div>
+
+  <div class="spinner" id="spin">Analyzing… (first neural run loads the model, ~10–20s)</div>
+  <div class="err" id="err"></div>
+
+  <div id="result">
+    <div class="toolbar"><button class="again" id="again">Check another</button></div>
+    <div class="grid">
+      <div class="preview">
+        <img id="pimg" alt="preview" />
+        <div class="meta" id="pmeta"></div>
+      </div>
+      <div class="verdict">
+        <div class="vhead">Verdict</div>
+        <div class="vbig" id="vbig">—</div>
+        <div class="vcode" id="vcode"></div>
+        <div class="conf">
+          <span id="confpct">—</span>
+          <div class="track"><div class="fill" id="fill"></div></div>
+          <span id="band"></span>
+        </div>
+        <div class="rec" id="rec"></div>
+        <h3 class="sec">Evidence</h3>
+        <div id="signals"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    No AI-image detector is perfect — none achieves zero false positives or false negatives.
+    Treat a “Likely” / probabilistic result as a lead to verify, not proof. Do not make a public
+    accusation on a neural-only result. Hard-evidence verdicts (signed provenance, explicit
+    generator metadata) are reliable; “Inconclusive” genuinely means undetermined.
+  </div>
+</div>
+
+<script>
+const GLYPH={AI:"▲",HUMAN:"●",INCONCLUSIVE:"○",ERROR:"✕"};
+const COLOR={AI:"var(--ai)",HUMAN:"var(--human)",INCONCLUSIVE:"var(--incon)",ERROR:"var(--err)"};
+const VCOLOR={AI_GENERATED:"var(--ai)",LIKELY_AI:"var(--ai)",HUMAN_OR_CAMERA:"var(--human)",
+  LIKELY_HUMAN:"var(--human)",INCONCLUSIVE:"var(--incon)"};
+
+const $=id=>document.getElementById(id);
+const drop=$("drop"),file=$("file"),spin=$("spin"),result=$("result"),errBox=$("err");
+
+fetch("/api/config").then(r=>r.json()).then(c=>{
+  $("cfg").textContent = c.neural_enabled
+    ? "neural layer: on · ensemble of "+((c.models||[]).length)+" models · runs locally"
+    : "neural layer: off (provenance + metadata only)";
+}).catch(()=>{$("cfg").textContent="";});
+
+drop.addEventListener("click",()=>file.click());
+file.addEventListener("change",e=>{ if(e.target.files[0]) send(e.target.files[0]); });
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("drag");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("drag");}));
+drop.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) send(f); });
+window.addEventListener("paste",e=>{ for(const it of e.clipboardData.files){ send(it); break; } });
+$("urlgo").addEventListener("click",()=>{ const u=$("url").value.trim(); if(u) sendURL(u); });
+$("again").addEventListener("click",()=>{ result.style.display="none"; file.value=""; window.scrollTo(0,0); });
+
+function busy(on){ spin.style.display=on?"block":"none"; errBox.style.display="none"; }
+function fail(m){ busy(false); errBox.textContent=m; errBox.style.display="block"; }
+
+function send(f){
+  if(!f.type.startsWith("image/")){ fail("That isn’t an image file."); return; }
+  const fr=new FileReader();
+  fr.onload=()=>{ $("pimg").src=fr.result; };
+  fr.readAsDataURL(f);
+  const fd=new FormData(); fd.append("image",f);
+  busy(true);
+  fetch("/api/check",{method:"POST",body:fd})
+    .then(r=>r.json()).then(d=>{ if(d.error) return fail(d.error); render(d); })
+    .catch(e=>fail(String(e)));
+}
+function sendURL(u){
+  $("pimg").src=u;
+  busy(true);
+  fetch("/api/check",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:u})})
+    .then(r=>r.json()).then(d=>{ if(d.error) return fail(d.error); render(d); })
+    .catch(e=>fail(String(e)));
+}
+
+function render(d){
+  busy(false); result.style.display="block";
+  const vc=VCOLOR[d.verdict]||"var(--incon)";
+  $("vbig").textContent=d.verdict_text; $("vbig").style.color=vc;
+  $("vcode").textContent=d.verdict;
+  const hasConf=d.band&&d.band!=="None";
+  $("confpct").textContent=hasConf?Math.round(d.confidence)+"%":"—";
+  $("band").textContent=hasConf?d.band:"no confident verdict by design";
+  const fill=$("fill");
+  fill.style.width=(hasConf?d.confidence:0)+"%"; fill.style.background=vc;
+  $("rec").textContent=d.recommendation; $("rec").style.borderColor=vc;
+  const img=d.image||{};
+  $("pmeta").textContent=`${img.format||"?"} · ${img.width||"?"}×${img.height||"?"} · ${(img.bytes/1024|0)} KB\nsha256 ${(img.sha256||"").slice(0,24)}…`;
+
+  const box=$("signals"); box.innerHTML="";
+  for(const s of d.signals){
+    const el=document.createElement("div"); el.className="sig";
+    const evs=(s.evidence||[]).map(e=>`<li>${esc(e)}</li>`).join("");
+    el.innerHTML=`<div class="sigtop">
+        <span class="glyph" style="color:${COLOR[s.label]}">${GLYPH[s.label]||"○"}</span>
+        <span class="signame">${esc(s.name)}</span>
+        <span class="tier">${esc(s.tier)}</span></div>
+      <div class="sigsum"><b class="lab-${s.label}">${s.label}</b> — ${esc(s.summary)}</div>
+      ${evs?`<ul class="ev">${evs}</ul>`:""}`;
+    box.appendChild(el);
+  }
+  result.scrollIntoView({behavior:"smooth",block:"start"});
+}
+function esc(s){ return String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+# third-party / generated test images — not redistributed (see testdata/README.md)
+testdata/*.png
+testdata/*.jpg
+testdata/*.jpeg
+testdata/*.webp

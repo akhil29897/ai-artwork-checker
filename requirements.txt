@@ -1,0 +1,13 @@
+# Core (required) — lightweight, no ML
+Pillow>=10.0
+numpy>=1.24
+Flask>=3.0
+
+# Provenance reading (optional but recommended) — reads C2PA / Content Credentials.
+# If the wheel won't build on your Python, the tool falls back to a raw-bytes scan.
+c2pa-python>=0.5 ; python_version < "3.14"
+
+# Neural layer (chosen: provenance + metadata + local neural model).
+# Heavier (~1–2 GB installed). Installed by setup.sh.
+torch>=2.2
+transformers>=4.40
